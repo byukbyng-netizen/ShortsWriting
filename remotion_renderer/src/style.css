@@ -1,0 +1,195 @@
+body {
+  margin: 0;
+  padding: 0;
+  background-color: #000000;
+  font-family: 'NanumGothic', -apple-system, sans-serif;
+  color: #ffffff;
+}
+
+.canvas {
+  width: 1080px;
+  height: 1920px;
+  position: relative;
+  overflow: hidden;
+  background-color: #000000;
+}
+
+/* props 없이 Studio에서 열었을 때의 안내 화면 */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  padding: 0 80px;
+  box-sizing: border-box;
+  gap: 32px;
+}
+
+.empty-title {
+  font-size: 56px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.empty-desc {
+  font-size: 32px;
+  line-height: 1.6;
+  color: #94a3b8;
+}
+
+.scene-container {
+  width: 1080px;
+  height: 1920px;
+  display: flex;
+  flex-direction: column;
+  background-color: #000000;
+}
+
+/* 1. 상단 1/5 영역 (384px) */
+.top-header-area {
+  width: 1080px;
+  height: 384px;
+  background-color: #000000;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  z-index: 10;
+  border-bottom: 2px solid #1e293b;
+}
+
+.title-line-1 {
+  font-size: 58px;
+  font-weight: 800;
+  color: #ffffff;
+  margin-top: 20px;
+  margin-bottom: 16px;
+  letter-spacing: -1px;
+}
+
+.title-line-2 {
+  font-size: 44px;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+.accent-pyeong {
+  color: #38bdf8; /* 시원한 시안 블루 평형 정보 */
+}
+
+.accent-price {
+  color: #facc15; /* 눈에 띄는 옐로우 실거래가 */
+  font-size: 52px;
+  font-weight: 900;
+}
+
+.divider {
+  color: #475569;
+  margin: 0 10px;
+}
+
+/* 2. 중앙 3/5 영역 (1152px) */
+.middle-frame-area {
+  width: 1080px;
+  height: 1152px;
+  position: relative;
+  overflow: hidden;
+}
+
+.background-wrapper {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1080px;
+  height: 1152px;
+  z-index: 1;
+}
+
+.bg-photo {
+  width: 1080px;
+  height: 1152px;
+  object-fit: cover;
+  filter: blur(12px);
+}
+
+.bg-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1080px;
+  height: 1152px;
+  background-color: rgba(15, 23, 42, 0.78);
+}
+
+.center-card-container {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1080px;
+  height: 1152px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 5;
+}
+
+.info-card {
+  width: 980px;
+  max-height: 1050px;
+  object-fit: contain;
+  border-radius: 16px;
+  box-shadow: 0 15px 40px rgba(0, 0, 0, 0.6);
+}
+
+/* 3. 하단 1/5 영역 (384px) */
+.bottom-footer-area {
+  width: 1080px;
+  height: 384px;
+  background-color: #000000;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  padding: 40px 0 30px 0;
+  box-sizing: border-box;
+  z-index: 10;
+  border-top: 2px solid #1e293b;
+}
+
+.subtitle-container {
+  width: 940px;
+  height: 180px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+}
+
+.subtitle-text {
+  color: #ffffff;
+  font-size: 48px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: -0.5px;
+  white-space: pre-wrap; /* \n 개행 렌더링 활성화 */
+}
+
+.cta-container {
+  font-size: 34px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cta-highlight {
+  color: #94a3b8;
+}
+
+.cta-url {
+  color: #3b82f6; /* 브랜드 블루 웹사이트 주소 */
+  font-weight: 800;
+  margin-left: 8px;
+}

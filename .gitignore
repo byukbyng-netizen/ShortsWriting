@@ -216,3 +216,22 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# YouTube Data API v3 OAuth credentials
+client_secret*.json
+token.json
+
+# Remotion 렌더 산출물 / 복사된 임시 에셋
+remotion_renderer/out/
+remotion_renderer/public/images/
+remotion_renderer/public/assets/
+assets/temp/
+
+# Node dependencies
+node_modules/
+
+# 영상 생성 산출물
+output/
+
+# macOS
+.DS_Store

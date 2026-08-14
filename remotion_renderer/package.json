@@ -1,0 +1,21 @@
+{
+  "name": "shorts-remotion-renderer",
+  "version": "1.0.0",
+  "description": "부동산 실거래 전환형 숏츠 렌더러 (1080x1920)",
+  "main": "index.js",
+  "scripts": {
+    "start": "remotion studio src/index.tsx --props=../assets/temp/input_bundle.json",
+    "build": "remotion render src/index.tsx ShortsVideo out/ShortsVideo.mp4 --props=../assets/temp/input_bundle.json --color-space=bt709"
+  },
+  "dependencies": {
+    "remotion": "^4.0.231",
+    "@remotion/cli": "^4.0.231",
+    "@remotion/transitions": "^4.0.231",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.3",
+    "typescript": "^5.4.5"
+  }
+}
