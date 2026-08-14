@@ -63,6 +63,63 @@
 ---
 
 ## 6. 비디오 렌더링 엔진 (Remotion Integration)
-- **런타임 환경**: React 18, TypeScript, Node.js, Puppeteer Chrome Headless
-- **인터페이스**: Python 백엔드가 오디오 및 전처리 데이터 번들 `input_bundle.json`을 `remotion_renderer/public/` 하위에 복사/지정하여 CLI 커맨드라인으로 `npx remotion render`를 구동합니다.
-- **동적 프레임 계산**: `Root.tsx` 내에서 `calculateMetadata` 속성을 가동하여 오디오 결합 길이에 맞추어 비디오 프레임 한계를 동적 연장(60초 초과 분량 지원)합니다.
+- **런타임 환경**: React 18.3, TypeScript 5.4, Node.js, Puppeteer Chrome Headless / `remotion` `@remotion/cli` `@remotion/transitions` 4.0.231+
+- **인터페이스 (`video_engine.render_shorts_video`)**:
+  - 데이터 번들 `input_bundle.json`은 **`assets/temp/input_bundle.json`에 기록**하고, `npx remotion render`에 `--props=<절대경로>`로 전달합니다(`public/` 하위로 복사하지 않음).
+  - `public/`에는 렌더가 `staticFile()`로 참조하는 **실제 에셋만 물리 복사**합니다: 씬 오디오 → `public/assets/temp/`, 인포그래픽·전경 이미지 → `public/images/`, 자막 폰트 → `public/fonts/NanumGothicBold.ttf`.
+  - 매 렌더 시작 시 `public/assets/temp`, `public/images`를 **`rmtree`로 초기화**합니다. (씬 수가 줄어든 리포트에서 이전 렌더의 오디오·이미지가 남아 번들이 오염되는 문제 방지)
+  - `complex-photo.jpg`가 없으면 `thumbnail.png`를 배경 대용으로 사용합니다.
+- **씬 전환 및 타이밍 규격 (`timing.ts` 단일 소스)**: `Root.tsx(calculateMetadata)`와 `ShortsVideo.tsx`가 반드시 동일한 계산을 써야 하므로(어긋나면 영상 뒷부분이 조용히 잘림) 아래 값을 `timing.ts`에서 공유합니다.
+  - `FPS = 30`, 씬 길이 = `subtitle_chunks[-1].end × FPS` + **tail padding 15프레임(≈0.5초)**, 최소 1초 보장.
+  - 씬 간 **크로스페이드 12프레임** (`TransitionSeries` + `fade({ shouldFadeOutExitingScene: true })`). 나레이션 중첩을 막기 위해 tail padding(15f) 이하로 유지합니다.
+  - 씬 오디오 **페이드 인/아웃 6프레임(≈0.2초)** 으로 전환 시 클릭/팝 노이즈 제거. 오디오가 짧을 때 `interpolate` 입력 범위가 비단조가 되지 않도록 `getSafeFadeFrames`로 보정.
+  - **총 길이** = Σ(씬 길이) − (씬 수 − 1) × 12프레임. `calculateMetadata`로 오디오 총량에 맞춰 동적 연장(60초 초과 분량 지원).
+- **폰트 로딩**: `fonts.ts`가 `delayRender`로 `NanumGothicBold.ttf` 로드 완료까지 프레임 캡처를 지연시켜 폰트 미적용 프레임이 찍히는 것을 방지합니다. 이미지도 네이티브 `<img>` 대신 Remotion `<Img>`를 사용해 로딩 미완료 프레임 깜빡임을 차단합니다.
+- **props 미지정 방어**: `scenes`가 비어 있으면(Studio 단독 실행 등) 빈 화면 대신 실행 방법 안내 화면을 렌더합니다.
+- **색상 태깅 (`--color-space=bt709` + `normalize_color_metadata`)**:
+  - Remotion 기본값(bt601)과 JPEG 중간 프레임 조합은 full-range(pc) + bt470bg로 태깅되어 QuickTime 등 일부 플레이어가 재생을 거부하므로 `--color-space=bt709`로 렌더합니다.
+  - 그래도 transfer/matrix가 unknown으로 남으므로, 렌더 후 ffmpeg 비트스트림 필터(`h264_metadata`)로 `video_full_range_flag=0 / primaries=1 / transfer=1 / matrix=1`을 명시하고 `+faststart`를 적용합니다. **스트림 복사(`-c copy`)라 재인코딩이 없으며**, 실패해도 원본을 유지하고 경고만 남깁니다.
+  - `--image-format=png`은 색 정확도가 더 높지만 프레임 인코딩이 무거워져 폰트 `delayRender`가 타임아웃되므로 사용하지 않습니다.
+
+---
+
+## 7. 산출물 규격 (Outputs)
+`python -m src.main --folder <BlogWriting 보고서 폴더> [--output <경로>]` 실행 시, `--output` 미지정이면 **`ShortsWriting/output/[보고서 폴더명]/`** 하위에 검색 최적화 파일명으로 4종을 생성합니다.
+
+- 파일명 규칙: `{단지명}_{평형}_{실거래가(소수점은 _)}_실거래_shorts.*` (예: `힐스테이트기흥_30평형_10_3억_실거래_shorts.mp4`) — 파일명 자체가 검색 알고리즘에 수집되므로 키워드를 포함시킵니다.
+1. **`*_shorts.mp4`**: 1080x1920 / 30fps 최종 영상 (BT.709 태깅 완료).
+2. **`*_shorts_thumbnail.png`**: `npx remotion still --frame=15`로 첫 씬에서 추출한 커버 썸네일. 추출 실패는 경고만 남기고 파이프라인을 중단하지 않습니다.
+3. **`*_shorts.txt`**: 사람이 읽고 수동 업로드할 때 쓰는 SEO 정보 문서(권장 제목/설명/태그/파일명 팁).
+4. **`*_shorts.json`**: `youtube_uploader`가 그대로 소비하는 **업로드 매니페스트**. `title` / `description` / `tags` / `video_path` / `thumbnail_path`를 담고, 업로드 성공 시 `youtube_video_id` / `youtube_url` / `privacy_status` / `uploaded_at`이 추가 기록됩니다.
+
+**SEO 메타 생성 규칙 (`data_parser.build_shorts_seo_metadata`)**: `meta.json`의 단지명·전용면적·공급면적(없으면 전용면적 기반 평형 추정)·`price_krw`·`deal_date`·`floor`로 아래를 계산하며, `.txt` 출력과 업로더 매니페스트가 **동일한 함수를 공유**합니다.
+- 제목: `[실거래] {단지명} {평형} {가격} 거래 체결! ({거래일} 계약) #Shorts` (핵심 키워드 전면 배치, 업로드 시 100자 절단)
+- 설명: 거래 요약 + `https://www.roh-web.com` CTA + 고정 해시태그 블록
+- 태그: 단지명 조합 키워드 6종 + 일반 부동산/숏폼 키워드 6종
+
+---
+
+## 8. YouTube Shorts 자동 업로드 (`src/youtube_uploader.py`)
+영상 생성과 분리된 독립 실행 단계입니다: `python -m src.youtube_uploader --folder output/<보고서명> [--privacy private|unlisted|public] [--force]`
+
+- **인증**: YouTube Data API v3, 스코프 `youtube.upload`. `token.json`이 있으면 재사용하고 만료 시 자동 refresh, 없으면 `client_secret.json`(GCP OAuth 2.0 데스크톱 앱)으로 브라우저 동의 플로우를 최초 1회 실행해 `token.json`에 저장합니다. 경로/카테고리/기본 공개범위는 모두 환경변수로 재정의 가능(`config.py`의 `YOUTUBE_*`, 기본 카테고리 22 People & Blogs, 기본 공개범위 `private`, `selfDeclaredMadeForKids=False`).
+- **입력**: 대상 폴더의 `manifest.json`, 없으면 폴더 내 첫 `*.json`(= §7의 `*_shorts.json`)을 매니페스트로 사용합니다.
+- **업로드**: `chunksize=-1` resumable upload로 진행률을 출력하며, `500/502/503/504/403` 응답은 **지수 백오프(1·2·4·8·16초)로 최대 5회 재시도**합니다.
+- **썸네일**: `*_shorts_thumbnail.png`를 커스텀 썸네일로 설정하되, 파일이 없거나 채널 자격 미달로 실패하면 경고만 남기고 업로드는 성공 처리합니다.
+- **중복 방지**: 매니페스트에 `youtube_video_id`가 이미 있으면 건너뜁니다(`--force`로 재업로드). 성공 시 매니페스트에 영상 ID·URL·공개범위·업로드 시각(UTC ISO8601)을 기록합니다.
+
+---
+
+## 9. 파이프라인 실행 순서 요약
+```
+python -m src.main --folder <BlogWriting 보고서 폴더>
+  ├─ Step 1  시나리오 생성   data_parser.build_shorts_scenario → validate_and_clean_scenario   (§2, §3)
+  ├─ Step 2  나레이션 합성   tts_engine.generate_scene_audio (Voicebox → edge-tts 폴백)        (§5)
+  ├─ Step 3  영상 렌더링     video_engine.render_shorts_video (Remotion → BT.709 → 썸네일)     (§4, §6)
+  └─ Step 4  SEO/매니페스트  data_parser.export_shorts_seo_metadata (.txt + .json)             (§7)
+
+python -m src.youtube_uploader --folder output/<보고서명>
+  └─ 매니페스트 기반 YouTube Shorts 업로드 및 결과 기록                                        (§8)
+```
+- 기본 대상 폴더는 `config.PILOT_TARGET_DIR`(`BLOGWRITING_OUTPUT_DIR` 환경변수 + 파일럿 단지명)입니다.
+- Step 1~4는 **LLM을 전혀 호출하지 않습니다**(과거 Gemini 연동은 제거됨). 외부 네트워크 의존은 edge-tts 폴백과 YouTube 업로드뿐입니다.

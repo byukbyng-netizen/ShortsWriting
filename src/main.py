@@ -77,8 +77,8 @@ def main():
     raw_scenario = data_parser.build_shorts_scenario(report_folder)
     scenario_data = data_parser.validate_and_clean_scenario(raw_scenario)
     
-    # Step 2: edge-tts 나레이션 오디오 파일 생성
-    print("\n[Step 2] edge-tts 기반 한국어 나레이션 음성 파일 생성...")
+    # Step 2: 나레이션 오디오 파일 생성 (Voicebox 우선, 실패 시 edge-tts 폴백)
+    print("\n[Step 2] Voicebox(폴백: edge-tts) 기반 한국어 나레이션 음성 파일 생성...")
     config.SHORTS_TEMP_AUDIO_DIR.mkdir(parents=True, exist_ok=True)
     for scene in scenario_data["scenes"]:
         audio_filename = f"temp_scene_{scene['scene_id']}.mp3"
@@ -92,8 +92,8 @@ def main():
         scene["audio_path"] = audio_path
         scene["subtitle_chunks"] = sub_chunks
 
-    # Step 3: MoviePy 비디오 씬 합성 및 렌더링
-    print("\n[Step 3] MoviePy 비디오 프레임 합성 및 최종 MP4 인코딩...")
+    # Step 3: Remotion 비디오 씬 합성 및 렌더링
+    print("\n[Step 3] Remotion 비디오 프레임 합성 및 최종 MP4 인코딩...")
     Path(output_path).parent.mkdir(parents=True, exist_ok=True)
     video_engine.render_shorts_video(scenario_data, output_path)
     
