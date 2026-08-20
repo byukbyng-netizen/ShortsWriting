@@ -102,11 +102,32 @@
 ## 8. YouTube Shorts 자동 업로드 (`src/youtube_uploader.py`)
 영상 생성과 분리된 독립 실행 단계입니다: `python -m src.youtube_uploader --folder output/<보고서명> [--privacy private|unlisted|public] [--force]`
 
-- **인증**: YouTube Data API v3, 스코프 `youtube.upload`. `token.json`이 있으면 재사용하고 만료 시 자동 refresh, 없으면 `client_secret.json`(GCP OAuth 2.0 데스크톱 앱)으로 브라우저 동의 플로우를 최초 1회 실행해 `token.json`에 저장합니다. 경로/카테고리/기본 공개범위는 모두 환경변수로 재정의 가능(`config.py`의 `YOUTUBE_*`, 기본 카테고리 22 People & Blogs, 기본 공개범위 `private`, `selfDeclaredMadeForKids=False`).
+- **인증**: YouTube Data API v3, 기본 스코프 `youtube.upload`(재생목록 기능을 켤 때만 `youtube` 스코프 추가). `token.json`이 있으면 재사용하고 만료 시 자동 refresh, 없으면 `client_secret.json`(GCP OAuth 2.0 데스크톱 앱)으로 브라우저 동의 플로우를 최초 1회 실행해 `token.json`에 저장합니다. 경로/카테고리/기본 공개범위는 모두 환경변수로 재정의 가능(`config.py`의 `YOUTUBE_*`, 기본 카테고리 22 People & Blogs, 기본 공개범위 `private`, `selfDeclaredMadeForKids=False`).
 - **입력**: 대상 폴더의 `manifest.json`, 없으면 폴더 내 첫 `*.json`(= §7의 `*_shorts.json`)을 매니페스트로 사용합니다.
+- **언어 지정**: `snippet.defaultLanguage` / `snippet.defaultAudioLanguage`를 `ko`로 명시합니다(`YOUTUBE_VIDEO_LANGUAGE` / `YOUTUBE_AUDIO_LANGUAGE`로 재정의 가능). 지정하지 않으면 Studio가 업로드마다 "동영상 언어를 선택하세요" 확인을 요구하고 한국어 자동 자막도 생성되지 않습니다. ("자막 인증(caption certification)"은 Data API에 노출되지 않는 필드라 미국 TV 방영분에 한해 Studio에서 수동 처리)
 - **업로드**: `chunksize=-1` resumable upload로 진행률을 출력하며, `500/502/503/504/403` 응답은 **지수 백오프(1·2·4·8·16초)로 최대 5회 재시도**합니다.
 - **썸네일**: `*_shorts_thumbnail.png`를 커스텀 썸네일로 설정하되, 파일이 없거나 채널 자격 미달로 실패하면 경고만 남기고 업로드는 성공 처리합니다.
+- **재생목록 자동 편입 (`YOUTUBE_PLAYLIST_ENABLED`, 기본 `false` — 현재 배포 미적용)**: 켜면 업로드 직후 `YOUTUBE_PLAYLIST_TITLE`(기본 `부동산 실거래 레포트`) 재생목록을 내 채널에서 제목으로 조회(공백 무시 비교, 50개씩 페이지네이션)해 영상을 추가하고 매니페스트에 `playlist_id`/`playlist_title`을 기록합니다. `YOUTUBE_PLAYLIST_ID`로 조회를 건너뛸 수 있고, 재생목록이 없으면 보유 목록을 안내하고 건너뜁니다(업로드는 성공 처리). 이미 담긴 영상은 중복 추가하지 않으며, 이미 업로드된 영상은 재업로드 없이 재생목록 편입만 보정합니다. **켜는 순간 `youtube` 스코프가 필요해져 기존 `token.json`이 무효가 되고 브라우저 재동의가 필요합니다**(스코프 부족은 자동 감지 후 재동의 유도). GCP OAuth 동의 화면에도 해당 스코프를 미리 등록해야 합니다.
 - **중복 방지**: 매니페스트에 `youtube_video_id`가 이미 있으면 건너뜁니다(`--force`로 재업로드). 성공 시 매니페스트에 영상 ID·URL·공개범위·업로드 시각(UTC ISO8601)을 기록합니다.
+
+### 8.1 최초 1회 사전 준비 (GCP)
+1. GCP 프로젝트에서 **YouTube Data API v3** 사용 설정.
+2. **OAuth 동의 화면**: User Type `외부`, 범위에 `https://www.googleapis.com/auth/youtube.upload` 등록(재생목록 기능을 켤 경우 `https://www.googleapis.com/auth/youtube`도 추가). 게시 상태는 **프로덕션 권장**(§8.2 참조).
+3. **OAuth 클라이언트 ID**는 반드시 **"데스크톱 앱"** 유형으로 발급 — 코드가 `flow.run_local_server(port=0)`(redirect `http://localhost`)를 사용하므로 웹 앱 유형은 동작하지 않습니다. 받은 JSON을 프로젝트 루트에 **`client_secret.json`** 이름으로 배치(경로는 `YOUTUBE_CLIENT_SECRET_PATH`로 재정의 가능).
+4. 업로더를 처음 실행하면 브라우저 동의 후 루트에 `token.json`이 생성되고, 이후 실행은 무인으로 진행됩니다.
+5. `client_secret*.json` / `token.json`은 `.gitignore`에 등록되어 커밋되지 않습니다.
+
+> 파일럿 검증 완료(2026-08-16): 힐스테이트기흥 영상 업로드 + 커스텀 썸네일 설정까지 정상 동작 확인.
+
+### 8.2 운영 제약 및 주의사항
+- **refresh token 수명은 발급 시점의 게시 상태에 각인됩니다.** 동의 화면이 `테스트`인 상태에서 받은 토큰은 **7일 후 만료**되고, `프로덕션`에서 받은 토큰은 만료되지 않습니다. **프로덕션으로 전환해도 이미 발급된 토큰에는 소급 적용되지 않으므로, 전환 후 `token.json`을 지우고 재동의해야 합니다.**
+  ```
+  mv token.json token.json.bak && python -c "from src.youtube_uploader import get_authenticated_service; get_authenticated_service()"
+  ```
+  프로덕션에서도 권한 철회, 6개월 미사용, **요청 스코프 변경**(예: 재생목록 기능 활성화), 동일 계정·클라이언트 refresh token 100개 초과 시에는 무효화됩니다.
+- **감사(audit) 전에는 공개 업로드가 불가합니다.** 심사받지 않은 API 클라이언트로 올린 영상은 `privacyStatus`를 `public`으로 지정해도 YouTube가 비공개로 잠급니다. 기본값이 `private`인 이유이며, 공개 전환은 당분간 YouTube Studio에서 수동으로 처리합니다.
+- **할당량**: `videos.insert`는 1회 **1,600 units**, 일일 기본 할당량 10,000 units → **하루 약 6건**이 상한입니다. 초과 시 `quotaExceeded`가 발생하며 이는 재시도 대상 코드가 아니라 즉시 실패합니다(여러 폴더를 반복 실행할 때 주의).
+- **썸네일 노출 범위**: 커스텀 썸네일은 **Shorts 피드에서는 표시되지 않습니다**(피드는 영상 첫 프레임을 그대로 재생). 채널 페이지 그리드·검색 결과·공유 링크 미리보기에서 노출되며, 본 파이프라인의 썸네일은 1080x1920 세로라 16:9로 표시되는 영역에서는 좌우 여백이 생깁니다.
 
 ---
 

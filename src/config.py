@@ -45,7 +45,21 @@ YOUTUBE_CLIENT_SECRET_PATH = os.getenv("YOUTUBE_CLIENT_SECRET_PATH", str(SHORTS_
 YOUTUBE_TOKEN_PATH = os.getenv("YOUTUBE_TOKEN_PATH", str(SHORTS_BASE_DIR / "token.json"))
 YOUTUBE_CATEGORY_ID = os.getenv("YOUTUBE_CATEGORY_ID", "22")  # People & Blogs
 YOUTUBE_DEFAULT_PRIVACY = os.getenv("YOUTUBE_DEFAULT_PRIVACY", "private")
+# 제목/설명 언어와 음성 트랙 언어. 지정하지 않으면 YouTube Studio가 업로드마다
+# "동영상 언어를 선택하세요" 확인을 요구하고, 한국어 자동 자막도 생성되지 않는다.
+YOUTUBE_VIDEO_LANGUAGE = os.getenv("YOUTUBE_VIDEO_LANGUAGE", "ko")
+YOUTUBE_AUDIO_LANGUAGE = os.getenv("YOUTUBE_AUDIO_LANGUAGE", "ko")
 YOUTUBE_MADE_FOR_KIDS = False
+
+# 업로드한 영상을 자동으로 재생목록에 담는 기능 (기본 비활성).
+# 활성화하면 재생목록 조회/추가를 위해 youtube 스코프가 추가로 필요해지고,
+# 기존 token.json이 무효가 되어 브라우저 재동의를 다시 거쳐야 한다.
+# 켜려면: YOUTUBE_PLAYLIST_ENABLED=true
+YOUTUBE_PLAYLIST_ENABLED = os.getenv("YOUTUBE_PLAYLIST_ENABLED", "false").strip().lower() in ("1", "true", "yes", "on")
+# 대상 재생목록은 제목으로 조회한다(내 채널 재생목록 한정).
+# 동명이 여러 개이거나 조회를 건너뛰고 싶으면 YOUTUBE_PLAYLIST_ID로 직접 지정한다.
+YOUTUBE_PLAYLIST_TITLE = os.getenv("YOUTUBE_PLAYLIST_TITLE", "부동산 실거래 레포트")
+YOUTUBE_PLAYLIST_ID = os.getenv("YOUTUBE_PLAYLIST_ID", "")
 
 # Font Path Configuration
 FONT_PATH = str(SHORTS_BASE_DIR / "fonts" / "NanumGothicBold.ttf")

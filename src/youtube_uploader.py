@@ -13,7 +13,13 @@ from googleapiclient.http import MediaFileUpload
 
 from src import config
 
+# 기본은 업로드 전용 스코프만 요청한다.
+# 재생목록 조회/추가(playlists.list, playlistItems.insert)는 youtube.upload로 불가능해
+# YOUTUBE_PLAYLIST_ENABLED=true일 때만 youtube 스코프를 덧붙인다. 스코프가 늘어나면
+# 기존 token.json이 무효가 되어 get_authenticated_service()가 재동의를 유도한다.
 SCOPES = ["https://www.googleapis.com/auth/youtube.upload"]
+if config.YOUTUBE_PLAYLIST_ENABLED:
+    SCOPES.append("https://www.googleapis.com/auth/youtube")
 RETRYABLE_STATUS_CODES = {500, 502, 503, 504, 403}
 MAX_RETRIES = 5
 
@@ -28,6 +34,11 @@ def get_authenticated_service():
     creds = None
     if token_path.exists():
         creds = Credentials.from_authorized_user_file(str(token_path), SCOPES)
+        # 요구 스코프가 늘어난 경우(재생목록 권한 추가 등) 기존 토큰으로는 403이 나므로 재동의한다.
+        if creds and not creds.has_scopes(SCOPES):
+            print("⚠️ 기존 token.json의 권한 범위가 부족합니다(재생목록 추가 권한 필요). 브라우저 재동의를 진행합니다.")
+            token_path.unlink(missing_ok=True)
+            creds = None
 
     if not creds or not creds.valid:
         if creds and creds.expired and creds.refresh_token:
@@ -54,6 +65,10 @@ def upload_video(youtube, video_path: str, title: str, description: str, tags: l
             "description": description,
             "tags": tags,
             "categoryId": category_id,
+            # 언어를 명시하지 않으면 Studio가 업로드마다 "동영상 언어 선택"을 요구한다.
+            # defaultAudioLanguage를 ko로 지정해야 한국어 자동 자막도 생성된다.
+            "defaultLanguage": config.YOUTUBE_VIDEO_LANGUAGE,
+            "defaultAudioLanguage": config.YOUTUBE_AUDIO_LANGUAGE,
         },
         "status": {
             "privacyStatus": privacy_status,
@@ -80,6 +95,63 @@ def upload_video(youtube, video_path: str, title: str, description: str, tags: l
             raise
 
     return response["id"]
+
+def resolve_playlist_id(youtube, title: str) -> str:
+    """
+    내 채널 재생목록 중 제목이 일치하는 것의 ID를 찾습니다(공백 무시 비교).
+    찾지 못하면 보유 재생목록 목록을 안내하고 빈 문자열을 반환합니다(업로드는 계속 진행).
+    """
+    if config.YOUTUBE_PLAYLIST_ID:
+        return config.YOUTUBE_PLAYLIST_ID
+
+    def normalize(t: str) -> str:
+        return "".join(t.split())
+
+    target = normalize(title)
+    titles = []
+    page_token = None
+    while True:
+        resp = youtube.playlists().list(
+            part="id,snippet", mine=True, maxResults=50, pageToken=page_token
+        ).execute()
+        for item in resp.get("items", []):
+            item_title = item["snippet"]["title"]
+            titles.append(item_title)
+            if normalize(item_title) == target:
+                return item["id"]
+        page_token = resp.get("nextPageToken")
+        if not page_token:
+            break
+
+    print(f"⚠️ '{title}' 재생목록을 찾지 못해 재생목록 추가를 건너뜁니다.")
+    print(f"   내 채널 재생목록: {', '.join(titles) if titles else '(없음)'}")
+    print("   YouTube에서 재생목록을 먼저 만들거나 YOUTUBE_PLAYLIST_ID 환경변수로 직접 지정하세요.")
+    return ""
+
+def add_to_playlist(youtube, playlist_id: str, video_id: str) -> bool:
+    """영상을 재생목록에 추가합니다. 이미 담겨 있으면 중복 추가하지 않습니다."""
+    try:
+        existing = youtube.playlistItems().list(
+            part="id", playlistId=playlist_id, videoId=video_id, maxResults=1
+        ).execute()
+        if existing.get("items"):
+            print("⏭️ 이미 재생목록에 담겨 있어 추가를 건너뜁니다.")
+            return True
+
+        youtube.playlistItems().insert(
+            part="snippet",
+            body={
+                "snippet": {
+                    "playlistId": playlist_id,
+                    "resourceId": {"kind": "youtube#video", "videoId": video_id},
+                }
+            },
+        ).execute()
+        print(f"📚 재생목록 추가 완료 (playlist_id={playlist_id})")
+        return True
+    except HttpError as e:
+        print(f"⚠️ 재생목록 추가 실패(업로드는 정상 완료됨): {e}")
+        return False
 
 def set_thumbnail(youtube, video_id: str, thumbnail_path: str):
     """커스텀 썸네일 설정을 시도합니다. 채널이 자격 미달이면 경고만 남기고 넘어갑니다."""
@@ -118,6 +190,19 @@ def main():
     if manifest.get("youtube_video_id") and not args.force:
         print(f"⏭️ 이미 업로드됨 (video_id={manifest['youtube_video_id']}, url={manifest.get('youtube_url')})")
         print("   다시 업로드하려면 --force를 사용하세요.")
+        # 재업로드는 하지 않되, 재생목록에 아직 안 담긴 과거 업로드분은 여기서 보정한다.
+        # (재생목록 기능이 꺼져 있으면 아무것도 하지 않고 종료)
+        if config.YOUTUBE_PLAYLIST_ENABLED and not manifest.get("playlist_id"):
+            try:
+                youtube = get_authenticated_service()
+            except FileNotFoundError as e:
+                print(f"❌ {e}")
+                return
+            playlist_id = resolve_playlist_id(youtube, config.YOUTUBE_PLAYLIST_TITLE)
+            if playlist_id and add_to_playlist(youtube, playlist_id, manifest["youtube_video_id"]):
+                manifest["playlist_id"] = playlist_id
+                manifest["playlist_title"] = config.YOUTUBE_PLAYLIST_TITLE
+                manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
         return
 
     video_path = manifest["video_path"]
@@ -143,6 +228,12 @@ def main():
         config.YOUTUBE_CATEGORY_ID, args.privacy
     )
     set_thumbnail(youtube, video_id, manifest.get("thumbnail_path", ""))
+
+    if config.YOUTUBE_PLAYLIST_ENABLED:
+        playlist_id = resolve_playlist_id(youtube, config.YOUTUBE_PLAYLIST_TITLE)
+        if playlist_id and add_to_playlist(youtube, playlist_id, video_id):
+            manifest["playlist_id"] = playlist_id
+            manifest["playlist_title"] = config.YOUTUBE_PLAYLIST_TITLE
 
     video_url = f"https://youtube.com/shorts/{video_id}"
     manifest["youtube_video_id"] = video_id
