@@ -1,8 +1,10 @@
 import React from "react";
-import { Audio, staticFile, interpolate } from "remotion";
+import { Audio, staticFile, interpolate, useCurrentFrame } from "remotion";
 import { TransitionSeries, linearTiming } from "@remotion/transitions";
 import { fade } from "@remotion/transitions/fade";
 import { SceneComponent } from "./SceneComponent";
+import { OpeningHookOverlay } from "./OpeningHookOverlay";
+import { openingHookOpacity, resolveOpeningHookDisplay } from "./openingHook";
 import { getSceneFrames, getSafeFadeFrames, TRANSITION_FRAMES } from "./timing";
 
 export interface SubtitleChunk {
@@ -22,13 +24,31 @@ export interface SceneData {
   subtitle_chunks: SubtitleChunk[];
 }
 
+export interface OpeningHookData {
+  region_label?: string;
+  price_label?: string;
+  badge?: string;
+  change_label?: string;
+  line?: string;
+}
+
 export interface VideoProps {
   header_title: string;
   template?: "report" | "growth";
   scenes: SceneData[];
+  opening_hook?: OpeningHookData | null;
 }
 
-export const ShortsVideo: React.FC<VideoProps> = ({ header_title, template = "report", scenes }) => {
+export const ShortsVideo: React.FC<VideoProps> = ({
+  header_title,
+  template = "report",
+  scenes,
+  opening_hook = null,
+}) => {
+  const frame = useCurrentFrame();
+  const hookDisplay = resolveOpeningHookDisplay(opening_hook);
+  const hookOpacity = hookDisplay ? openingHookOpacity(frame) : 0;
+
   // props 없이 Studio에서 열었을 때 빈 화면 대신 안내를 표시
   if (!scenes || scenes.length === 0) {
     return (
@@ -74,6 +94,7 @@ export const ShortsVideo: React.FC<VideoProps> = ({ header_title, template = "re
           template={template}
           isLastScene={index === scenes.length - 1}
           durationInFrames={durationInFrames}
+          openingHookActive={hookDisplay !== null}
         />
         <Audio
           src={staticFile(scene.audio_file)}
@@ -96,6 +117,10 @@ export const ShortsVideo: React.FC<VideoProps> = ({ header_title, template = "re
   return (
     <div className="canvas">
       <TransitionSeries>{children}</TransitionSeries>
+      {/* 합성 길이에는 포함되지 않는다. 2초 뒤 opacity가 0이면 자막 위를 가리지 않도록 제거한다. */}
+      {hookDisplay && hookOpacity > 0 ? (
+        <OpeningHookOverlay hook={hookDisplay} opacity={hookOpacity} />
+      ) : null}
     </div>
   );
 };

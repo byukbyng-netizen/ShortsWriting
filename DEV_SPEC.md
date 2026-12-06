@@ -13,6 +13,15 @@
 4. **`shorts.md` (최우선 대본 소스)**: `BlogWriting`이 생성하는, `## ` 구분 섹션(훅 → Scene 1..N → 클로징) 기반 완성 대본. 각 섹션은 `**화면**`(참조 이미지 경로), `**나레이션**`(`> "..."` 인용구), `**자막**` 필드를 포함. 존재하면 LLM 호출 없이 이 파일의 섹션 순서·이미지·나레이션을 그대로 씬으로 변환한다(`data_parser.build_shorts_scenario` → `parse_shorts_md`).
 5. **`shorts_script.txt` 또는 `shorts_script.md`**: `shorts.md`가 없을 때 사용하는 로컬 규칙 기반 Fallback의 일부. 6대 씬 나레이션을 줄 단위로 나열한 단순 포맷(`Scene 1:` / `1씬:` 구분자).
    - *Fallback 순서*: `shorts.md` 없음 → `shorts_script.txt/md` 없음 → 파일럿 단지(성복동, 기흥) 큐레이션 대본 매핑 → `final.md`에서 가격 추이/입지 강점/규제·대출 리스크 관련 구문 동적 파싱. 이 경로는 LLM을 전혀 사용하지 않는다(과거 Gemini 연동은 제거됨).
+6. **`opening_hook` (선택)**: 영상 초반 1.5–2초에 결론(가격)을 크게 보여 주는 훅. 없으면 화면·길이·매니페스트는 지금과 같다.
+   - CLI: `python -m src.main --folder <보고서> --opening-hook-json <path>`
+   - 인자를 생략하면 보고서 폴더 `meta.json`의 `opening_hook` 객체를 읽는다. CLI 경로를 주면 그 파일만 사용하고, 파일이 잘못되어도 `meta.json`으로 넘어가지 않는다.
+   - JSON 객체. 키는 다섯 개이고 값은 모두 문자열(빈 문자열 허용)이다. 알 수 없는 키는 버린다.
+     ```json
+     {"region_label":"수원 영통","price_label":"9.48억","badge":"신고가","change_label":"","line":"9.48억 신고가"}
+     ```
+   - `price_label`을 가장 크게 그린다. `badge`가 있으면 빨간 배지(예: 신고가), `change_label`이 있으면 그 아래 노란 변동 문구(예: `직전 대비 +8,000만`)를 그린다. `price_label`이 비면 `line`을 큰 글씨로 쓴다.
+   - 파일이 없거나, JSON이 아니거나, 값이 문자열이 아니거나, 다섯 필드가 모두 비어 있으면 경고만 남기고(빈 객체는 경고 없이) 훅 없이 계속 렌더한다.
 
 ---
 
@@ -76,6 +85,7 @@
   - **총 길이** = Σ(씬 길이) − (씬 수 − 1) × 12프레임. `calculateMetadata`로 오디오 총량에 맞춰 동적 연장(60초 초과 분량 지원).
 - **폰트 로딩**: `fonts.ts`가 `delayRender`로 `NanumGothicBold.ttf` 로드 완료까지 프레임 캡처를 지연시켜 폰트 미적용 프레임이 찍히는 것을 방지합니다. 이미지도 네이티브 `<img>` 대신 Remotion `<Img>`를 사용해 로딩 미완료 프레임 깜빡임을 차단합니다.
 - **props 미지정 방어**: `scenes`가 비어 있으면(Studio 단독 실행 등) 빈 화면 대신 실행 방법 안내 화면을 렌더합니다.
+- **오프닝 훅 (`input_bundle.opening_hook`)**: 유효한 훅이 있을 때만 키를 넣는다. `report`와 `growth` 모두 합성 타임라인의 첫 60프레임(2초, 그중 45프레임=1.5초는 불투명) 동안 중앙 3/5 영역(y 384–1536)에만 결론 카드를 겹친다. 하단 자막 영역은 가리지 않고, 프레임을 추가하지 않아 `getTotalFrames`는 그대로다. 훅이 없으면 오버레이를 렌더하지 않는다. `growth` 1번 씬은 훅이 있을 때 고정 문구(`가격보다 먼저 볼 것` / `거래유형`) 대신 이 데이터를 쓰고, 그 2초 동안 본문 카드가 겹치지 않게 비운 뒤 기존 인포그래픽으로 돌아간다. `RegionalTop5Video`에는 넣지 않는다. 썸네일은 기존처럼 `--frame=15`라, 훅이 있을 때만 썸네일에도 카드가 담긴다.
 - **색상 태깅 (`--color-space=bt709` + `normalize_color_metadata`)**:
   - Remotion 기본값(bt601)과 JPEG 중간 프레임 조합은 full-range(pc) + bt470bg로 태깅되어 QuickTime 등 일부 플레이어가 재생을 거부하므로 `--color-space=bt709`로 렌더합니다.
   - 그래도 transfer/matrix가 unknown으로 남으므로, 렌더 후 ffmpeg 비트스트림 필터(`h264_metadata`)로 `video_full_range_flag=0 / primaries=1 / transfer=1 / matrix=1`을 명시하고 `+faststart`를 적용합니다. **스트림 복사(`-c copy`)라 재인코딩이 없으며**, 실패해도 원본을 유지하고 경고만 남깁니다.
@@ -84,13 +94,13 @@
 ---
 
 ## 7. 산출물 규격 (Outputs)
-`python -m src.main --folder <BlogWriting 보고서 폴더> [--output <경로>]` 실행 시, `--output` 미지정이면 **`ShortsWriting/output/[보고서 폴더명]/`** 하위에 검색 최적화 파일명으로 4종을 생성합니다.
+`python -m src.main --folder <BlogWriting 보고서 폴더> [--output <경로>] [--opening-hook-json <훅 JSON>]` 실행 시, `--output` 미지정이면 **`ShortsWriting/output/[보고서 폴더명]/`** 하위에 검색 최적화 파일명으로 4종을 생성합니다.
 
 - 파일명 규칙: `{단지명}_{평형}_{실거래가(소수점은 _)}_실거래_shorts.*` (예: `힐스테이트기흥_30평형_10_3억_실거래_shorts.mp4`) — 파일명 자체가 검색 알고리즘에 수집되므로 키워드를 포함시킵니다.
 1. **`*_shorts.mp4`**: 1080x1920 / 30fps 최종 영상 (BT.709 태깅 완료).
 2. **`*_shorts_thumbnail.png`**: `npx remotion still --frame=15`로 첫 씬에서 추출한 커버 썸네일. 추출 실패는 경고만 남기고 파이프라인을 중단하지 않습니다.
 3. **`*_shorts.txt`**: 사람이 읽고 수동 업로드할 때 쓰는 SEO 정보 문서(권장 제목/설명/태그/파일명 팁).
-4. **`*_shorts.json`**: `youtube_uploader`가 그대로 소비하는 **업로드 매니페스트**. `title` / `description` / `tags` / `video_path` / `thumbnail_path`를 담고, 업로드 성공 시 `youtube_video_id` / `youtube_url` / `privacy_status` / `uploaded_at`이 추가 기록됩니다.
+4. **`*_shorts.json`**: `youtube_uploader`가 그대로 소비하는 **업로드 매니페스트**. `title` / `description` / `tags` / `video_path` / `thumbnail_path`를 담고, 오프닝 훅을 실제로 쓴 경우에만 `opening_hook`(위 §2의 다섯 문자열 필드)을 추가한다. 업로드 성공 시 `youtube_video_id` / `youtube_url` / `privacy_status` / `uploaded_at`이 추가 기록됩니다.
 
 **SEO 메타 생성 규칙 (`data_parser.build_shorts_seo_metadata`)**: `meta.json`의 단지명·전용면적·공급면적(없으면 전용면적 기반 평형 추정)·`price_krw`·`deal_date`·`floor`로 아래를 계산하며, `.txt` 출력과 업로더 매니페스트가 **동일한 함수를 공유**합니다.
 - 제목: `[실거래] {단지명} {평형} {가격} 거래 체결! ({거래일} 계약) #Shorts` (핵심 키워드 전면 배치, 업로드 시 100자 절단)
@@ -133,7 +143,7 @@
 
 ## 9. 파이프라인 실행 순서 요약
 ```
-python -m src.main --folder <BlogWriting 보고서 폴더>
+python -m src.main --folder <BlogWriting 보고서 폴더> [--opening-hook-json <훅 JSON>]
   ├─ Step 1  시나리오 생성   data_parser.build_shorts_scenario → validate_and_clean_scenario   (§2, §3)
   ├─ Step 2  나레이션 합성   tts_engine.generate_scene_audio (Voicebox → edge-tts 폴백)        (§5)
   ├─ Step 3  영상 렌더링     video_engine.render_shorts_video (Remotion → BT.709 → 썸네일)     (§4, §6)

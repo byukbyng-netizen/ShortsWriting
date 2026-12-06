@@ -1,6 +1,7 @@
 import argparse
 from pathlib import Path
 from src import config, data_parser, tts_engine, video_engine
+from src.opening_hook import resolve_opening_hook
 
 def main():
     parser = argparse.ArgumentParser(description="BlogWriting 연동 실거래 전환형 숏츠 생성 파이프라인")
@@ -14,12 +15,24 @@ def main():
         default=None,
         help="최종 숏츠 동영상 출력 경로 (기본값: ShortsWriting/output/하위 폴더명_shorts.mp4)"
     )
+    parser.add_argument(
+        "--opening-hook-json",
+        default=None,
+        help=(
+            "오프닝 훅 JSON 파일 경로. 키는 region_label, price_label, badge, "
+            "change_label, line 이고 값은 모두 문자열이다. 없거나 형식이 잘못되면 무시한다."
+        ),
+    )
     args = parser.parse_args()
 
     # 입력 폴더 존재 확인
     report_folder = Path(args.folder)
     if not report_folder.exists():
         raise FileNotFoundError(f"BlogWriting 대상 폴더를 찾을 수 없습니다: {report_folder}")
+
+    opening_hook, hook_warning = resolve_opening_hook(args.opening_hook_json, report_folder)
+    if hook_warning:
+        print(f"⚠️ {hook_warning}")
 
     # 임시 메타데이터 읽기로 키워드 추출
     temp_meta_file = report_folder / "meta.json"
@@ -70,6 +83,13 @@ def main():
     print("🚀 부동산 실거래 숏츠 자동 생성 파이프라인 시작")
     print(f"📍 대상 리포트 폴더: {report_folder}")
     print(f"🎬 최종 비디오 출력: {output_path}")
+    if opening_hook:
+        hook_summary = (
+            opening_hook.get("line")
+            or opening_hook.get("price_label")
+            or opening_hook.get("region_label")
+        )
+        print(f"🪝 오프닝 훅: {hook_summary}")
     print("==================================================")
 
     # Step 1: 대본 및 시나리오 씬 생성 (shorts.md 최우선, 없으면 로컬 규칙 기반 Fallback)
@@ -98,12 +118,14 @@ def main():
     # Step 3: Remotion 비디오 씬 합성 및 렌더링
     print("\n[Step 3] Remotion 비디오 프레임 합성 및 최종 MP4 인코딩...")
     Path(output_path).parent.mkdir(parents=True, exist_ok=True)
-    video_engine.render_shorts_video(scenario_data, output_path)
+    video_engine.render_shorts_video(scenario_data, output_path, opening_hook=opening_hook)
     
     # Step 4: 유튜브 / 네이버 클립 검색 최적화(SEO) 정보 파일 저장
     print("\n[Step 4] 검색 키워드가 포함된 유튜브/네이버클립 업로드용 SEO 메타 정보파일 추출...")
     seo_meta_path = Path(output_path).with_suffix(".txt")
-    data_parser.export_shorts_seo_metadata(report_folder, seo_meta_path)
+    data_parser.export_shorts_seo_metadata(
+        report_folder, seo_meta_path, opening_hook=opening_hook
+    )
 
     print("\n==================================================")
     print("🎉 부동산 실거래 숏츠 파이프라인 생성 완료!")

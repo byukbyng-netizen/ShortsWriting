@@ -4,6 +4,8 @@ from decimal import Decimal
 from pathlib import Path
 from typing import List, Dict, Any
 
+from src.opening_hook import coerce_opening_hook
+
 _SINO_KOREAN_UNITS = ["", "일", "이", "삼", "사", "오", "육", "칠", "팔", "구"]
 
 
@@ -576,7 +578,11 @@ def build_shorts_seo_metadata(report_folder: Path) -> Dict[str, Any]:
         "trade_price": trade_price,
     }
 
-def export_shorts_seo_metadata(report_folder: Path, output_file_path: Path):
+def export_shorts_seo_metadata(
+    report_folder: Path,
+    output_file_path: Path,
+    opening_hook: dict | None = None,
+):
     """
     build_shorts_seo_metadata()의 결과를 사람이 읽기 좋은 .txt로 저장하고,
     같은 폴더에 youtube_uploader가 그대로 소비할 수 있는 manifest.json도 함께 저장합니다.
@@ -622,6 +628,10 @@ def export_shorts_seo_metadata(report_folder: Path, output_file_path: Path):
         "video_path": str(video_path),
         "thumbnail_path": thumbnail_path,
     }
+    # 훅이 없을 때는 키 자체를 넣지 않아 기존 매니페스트와 동일하게 유지한다.
+    normalized_hook = coerce_opening_hook(opening_hook)
+    if normalized_hook:
+        manifest["opening_hook"] = normalized_hook
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"📦 업로드용 매니페스트 생성 완료: {manifest_path}")
 

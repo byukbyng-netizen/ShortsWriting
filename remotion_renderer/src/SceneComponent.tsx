@@ -1,5 +1,6 @@
 import React from "react";
 import { Img, interpolate, useCurrentFrame, useVideoConfig, staticFile } from "remotion";
+import { OPENING_HOOK_TOTAL_FRAMES } from "./openingHook";
 import { SceneData } from "./ShortsVideo";
 
 interface SceneComponentProps {
@@ -8,6 +9,7 @@ interface SceneComponentProps {
   template?: "report" | "growth";
   isLastScene?: boolean;
   durationInFrames: number;
+  openingHookActive?: boolean;
 }
 
 export const SceneComponent: React.FC<SceneComponentProps> = ({ 
@@ -15,7 +17,8 @@ export const SceneComponent: React.FC<SceneComponentProps> = ({
   header_title, 
   template = "report",
   isLastScene = false,
-  durationInFrames 
+  durationInFrames,
+  openingHookActive = false,
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -43,7 +46,14 @@ export const SceneComponent: React.FC<SceneComponentProps> = ({
   )?.text || "";
 
   const isGrowth = template === "growth";
-  const isHookScene = isGrowth && scene.scene_id === 1;
+  // 훅 데이터가 있으면 고정 문구("가격보다 먼저 볼 것" / "거래유형") 대신
+  // 합성 오버레이가 결론을 그리고, 그 2초 동안은 본문 카드가 겹치지 않게 비운다.
+  const isHookScene = isGrowth && scene.scene_id === 1 && !openingHookActive;
+  const concealGrowthBodyForHook =
+    Boolean(openingHookActive) &&
+    isGrowth &&
+    scene.scene_id === 1 &&
+    frame < OPENING_HOOK_TOTAL_FRAMES;
   const showGrowthCta = isGrowth && isLastScene && frame > durationInFrames * 0.55;
   const caption = scene.caption || scene.topic || activeSubtitle;
   const captionParts = caption.split(/\s*[·/→]\s*/).filter(Boolean).slice(0, 3);
@@ -65,7 +75,7 @@ export const SceneComponent: React.FC<SceneComponentProps> = ({
               <div className="growth-hook-title">{caption}</div>
               <div className="growth-hook-badge">거래유형</div>
             </>
-          ) : (
+          ) : concealGrowthBodyForHook ? null : (
             <>
               <div className="growth-image-frame">
                 <Img
