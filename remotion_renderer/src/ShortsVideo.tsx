@@ -13,6 +13,9 @@ export interface SubtitleChunk {
 
 export interface SceneData {
   scene_id: number;
+  topic?: string;
+  caption?: string;
+  narration?: string;
   image_file: string;
   audio_file: string;
   complex_photo: string;
@@ -21,10 +24,11 @@ export interface SceneData {
 
 export interface VideoProps {
   header_title: string;
+  template?: "report" | "growth";
   scenes: SceneData[];
 }
 
-export const ShortsVideo: React.FC<VideoProps> = ({ header_title, scenes }) => {
+export const ShortsVideo: React.FC<VideoProps> = ({ header_title, template = "report", scenes }) => {
   // props 없이 Studio에서 열었을 때 빈 화면 대신 안내를 표시
   if (!scenes || scenes.length === 0) {
     return (
@@ -67,6 +71,8 @@ export const ShortsVideo: React.FC<VideoProps> = ({ header_title, scenes }) => {
         <SceneComponent
           scene={scene}
           header_title={header_title}
+          template={template}
+          isLastScene={index === scenes.length - 1}
           durationInFrames={durationInFrames}
         />
         <Audio

@@ -1,9 +1,16 @@
 import re
 import json
+from decimal import Decimal
 from pathlib import Path
 from typing import List, Dict, Any
 
 _SINO_KOREAN_UNITS = ["", "일", "이", "삼", "사", "오", "육", "칠", "팔", "구"]
+
+
+def format_price_krw_as_eok(price_krw: object) -> str:
+    """원 단위 실거래가를 반올림 없이 억 단위 문자열로 직렬화한다."""
+    value = (Decimal(str(price_krw)) / Decimal(100_000_000)).normalize()
+    return f"{format(value, 'f')}억"
 
 def num_to_korean_text(num_str: str) -> str:
     """
@@ -35,6 +42,40 @@ def native_korean_number(num: int) -> str:
     t = num // 10
     u = num % 10
     return _NATIVE_KOREAN_TENS[t] + _NATIVE_KOREAN_UNITS[u]
+
+
+def prepare_regional_top5_tts_text(text: str) -> str:
+    """Convert Regional Top5 notation to natural Korean speech without changing display text."""
+    def spoken(raw: str) -> str:
+        return num_to_korean_text(str(int(raw.replace(",", ""))))
+
+    def week_repl(match: re.Match[str]) -> str:
+        return f"{spoken(match.group(1))}년 {spoken(match.group(2))}주"
+
+    def date_repl(match: re.Match[str]) -> str:
+        return f"{spoken(match.group(1))}년 {spoken(match.group(2))}월 {spoken(match.group(3))}일"
+
+    def area_repl(match: re.Match[str]) -> str:
+        whole, fraction = match.group(1), match.group(2)
+        value = spoken(whole)
+        if fraction:
+            value += "점" + "".join(spoken(digit) for digit in fraction)
+        return f"{value} 평방미터"
+
+    def price_repl(match: re.Match[str]) -> str:
+        value = f"{spoken(match.group(1))}억"
+        if match.group(2):
+            value += f" {spoken(match.group(2))}만원"
+        return value
+
+    text = re.sub(r"(\d{4})-W(\d{1,2})\b", week_repl, text)
+    text = re.sub(r"(\d{4})-(\d{2})-(\d{2})", date_repl, text)
+    text = re.sub(r"(\d+)(?:\.(\d+))?㎡", area_repl, text)
+    text = re.sub(r"(\d+)억(?:\s+(\d{1,3}(?:,\d{3})*))?만원", price_repl, text)
+    text = re.sub(r"(\d+)억", lambda match: f"{spoken(match.group(1))}억", text)
+    text = re.sub(r"(\d+)층", lambda match: f"{spoken(match.group(1))}층", text)
+    return text
+
 
 def convert_price_to_korean(text: str) -> str:
     """
@@ -101,8 +142,12 @@ def normalize_korean_numbers(text: str) -> str:
 
     return text
 
-def validate_and_clean_scenario(scenario_data: dict) -> dict:
-    """시나리오 데이터 스키마 유효성 검사 및 나레이션 한글 정제 처리"""
+def validate_and_clean_scenario(scenario_data: dict, *, preserve_numeric_strings: bool = False) -> dict:
+    """시나리오 스키마 검사와 TTS용 나레이션 정제.
+
+    RankWriting regional Top5는 parsed.json의 수치 문자열을 정본으로 삼으므로
+    ``preserve_numeric_strings=True``일 때는 발음용 숫자 변환을 수행하지 않는다.
+    """
     if "header_title" not in scenario_data:
         scenario_data["header_title"] = "부동산 실거래 보고서"
         
@@ -110,7 +155,8 @@ def validate_and_clean_scenario(scenario_data: dict) -> dict:
         raise ValueError("시나리오 데이터에 'scenes' 리스트가 존재하지 않습니다.")
         
     for scene in scenario_data["scenes"]:
-        scene["narration_clean"] = normalize_korean_numbers(scene.get("narration", ""))
+        narration = scene.get("narration", "")
+        scene["narration_clean"] = narration if preserve_numeric_strings else normalize_korean_numbers(narration)
         
     return scenario_data
 
@@ -266,7 +312,7 @@ def resolve_property_meta(report_folder: Path) -> Dict[str, str]:
                 else:
                     area_pyeong = f"{int(round((exclusive_area * 1.35) / 3.3))}평형"
             price_krw = trade.get("price_krw", 1030000000)
-            trade_price = f"{price_krw / 100000000:.1f}억"
+            trade_price = format_price_krw_as_eok(price_krw)
         except Exception as e:
             print(f"⚠️ meta.json 파싱 오류로 기본값을 사용합니다: {e}")
 
@@ -293,7 +339,9 @@ def parse_shorts_md(shorts_md_path: Path, report_folder: Path) -> List[Dict[str,
     섹션 개수는 파일에 있는 그대로(고정 6개가 아님) 사용합니다.
     """
     content = shorts_md_path.read_text(encoding="utf-8")
-    raw_sections = content.split("\n## ")[1:]  # 첫 타이틀/설명 블록 제외
+    # 앞에 "\n"을 더해두면 파일이 타이틀/설명 블록 없이 "## "로 바로 시작해도
+    # (예: 위성 7씬 대본) 첫 섹션이 통째로 사라지지 않는다.
+    raw_sections = ("\n" + content).split("\n## ")[1:]
 
     scenes = []
     for raw in raw_sections:
@@ -312,6 +360,11 @@ def parse_shorts_md(shorts_md_path: Path, report_folder: Path) -> List[Dict[str,
             if filename_match:
                 image_filename = filename_match.group(0)
         image_rel = f"images/{image_filename}"
+
+        # 자막: growth 템플릿은 shorts.md의 명시 자막을 중앙 오버레이로 크게 보여준다.
+        # 기존 템플릿에는 영향을 주지 않도록 scene 메타데이터로만 보존한다.
+        caption_match = re.search(r'\*\*자막\*\*:?\s*`?([^`\n]+)`?', body)
+        caption = caption_match.group(1).strip() if caption_match else title
 
         # 나레이션: **나레이션** 아래 `> "..."` 인용 블록 추출 (여러 줄이면 이어붙임)
         marker = "**나레이션**"
@@ -336,6 +389,7 @@ def parse_shorts_md(shorts_md_path: Path, report_folder: Path) -> List[Dict[str,
         scenes.append({
             "scene_id": len(scenes) + 1,
             "topic": title,
+            "caption": caption,
             "image_file": str(report_folder / image_rel),
             "narration": narration,
         })
@@ -453,45 +507,36 @@ def build_shorts_seo_metadata(report_folder: Path) -> Dict[str, Any]:
     """
     meta_file = report_folder / "meta.json"
 
-    complex_name = "힐스테이트기흥"
-    area_pyeong = "22평형"
-    trade_price = "10.3억"
-    deal_date = "2026.05.25"
-    floor = "43층"
-    exclusive_area = "72㎡"
+    if not meta_file.exists():
+        raise ValueError(f"SEO metadata requires meta.json: {meta_file}")
 
-    if meta_file.exists():
-        try:
-            with open(meta_file, 'r', encoding='utf-8') as f:
-                meta = json.load(f)
-            prop = meta.get("property", {})
-            trade = meta.get("trade", {})
-            complex_name = prop.get("complex_name", complex_name)
+    try:
+        with open(meta_file, 'r', encoding='utf-8') as f:
+            meta = json.load(f)
+        prop = meta.get("property", {})
+        trade = meta.get("trade", {})
+        complex_name = prop["complex_name"]
+        area_m2 = float(prop["exclusive_area_m2"])
+        exclusive_area = f"{round(area_m2, 1)}㎡"
 
-            area_m2 = prop.get("exclusive_area_m2", 72.90)
-            exclusive_area = f"{round(area_m2, 1)}㎡"
+        supply_area = prop.get("supply_area_m2")
+        if supply_area:
+            area_pyeong = f"{int(round(supply_area / 3.3))}평형"
+        elif 70 <= area_m2 < 75:
+            area_pyeong = "30평형"
+        elif 80 <= area_m2 < 85:
+            area_pyeong = "35평형"
+        elif 55 <= area_m2 < 60:
+            area_pyeong = "25평형"
+        else:
+            area_pyeong = f"{int(round((area_m2 * 1.35) / 3.3))}평형"
 
-            supply_area = prop.get("supply_area_m2")
-            if supply_area:
-                area_pyeong = f"{int(round(supply_area / 3.3))}평형"
-            else:
-                # 전용면적으로부터 공급면적 평형 추정
-                if 70 <= area_m2 < 75:
-                    area_pyeong = "30평형"
-                elif 80 <= area_m2 < 85:
-                    area_pyeong = "35평형"
-                elif 55 <= area_m2 < 60:
-                    area_pyeong = "25평형"
-                else:
-                    area_pyeong = f"{int(round((area_m2 * 1.35) / 3.3))}평형"
-
-            price_krw = trade.get("price_krw", 1030000000)
-            trade_price = f"{price_krw / 100000000:.1f}억" if price_krw else trade_price
-
-            deal_date = trade.get("deal_date", deal_date).replace("-", ".")
-            floor = f"{trade.get('floor', 43)}층"
-        except Exception as e:
-            print(f"⚠️ SEO meta.json 파싱 에러: {e}")
+        price_krw = trade["price_krw"]
+        trade_price = format_price_krw_as_eok(price_krw)
+        deal_date = trade["deal_date"].replace("-", ".")
+        floor = f"{trade.get('floor', '미상')}층"
+    except (KeyError, TypeError, ValueError, json.JSONDecodeError) as e:
+        raise ValueError(f"invalid SEO meta.json: {meta_file}") from e
 
     # 유튜브 및 네이버 숏폼 알고리즘 맞춤형 타이틀/설명 생성
     # 1. 숏폼 검색 노출을 위한 최적 제목 구성 (핵심 키워드를 제목 앞부분에 배치)

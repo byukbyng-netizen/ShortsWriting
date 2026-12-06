@@ -13,11 +13,14 @@ from googleapiclient.http import MediaFileUpload
 
 from src import config
 
-# 기본은 업로드 전용 스코프만 요청한다.
-# 재생목록 조회/추가(playlists.list, playlistItems.insert)는 youtube.upload로 불가능해
-# YOUTUBE_PLAYLIST_ENABLED=true일 때만 youtube 스코프를 덧붙인다. 스코프가 늘어나면
-# 기존 token.json이 무효가 되어 get_authenticated_service()가 재동의를 유도한다.
-SCOPES = ["https://www.googleapis.com/auth/youtube.upload"]
+# Shared credential policy: the uploader and the read-only metrics collector use
+# the same token file, so both required scopes must be retained on every refresh.
+# Do not narrow this list to upload-only; doing so serializes upload-only metadata
+# back into the shared token and blocks the metrics collector.
+SCOPES = [
+    "https://www.googleapis.com/auth/youtube.upload",
+    "https://www.googleapis.com/auth/youtube.readonly",
+]
 if config.YOUTUBE_PLAYLIST_ENABLED:
     SCOPES.append("https://www.googleapis.com/auth/youtube")
 RETRYABLE_STATUS_CODES = {500, 502, 503, 504, 403}
@@ -34,11 +37,13 @@ def get_authenticated_service():
     creds = None
     if token_path.exists():
         creds = Credentials.from_authorized_user_file(str(token_path), SCOPES)
-        # 요구 스코프가 늘어난 경우(재생목록 권한 추가 등) 기존 토큰으로는 403이 나므로 재동의한다.
+        # Scope 부족 credential은 삭제하거나 자동 재동의하지 않는다. 공유 token을
+        # 보존한 채, 명시적으로 승인된 atomic reauthorization flow로만 교체한다.
         if creds and not creds.has_scopes(SCOPES):
-            print("⚠️ 기존 token.json의 권한 범위가 부족합니다(재생목록 추가 권한 필요). 브라우저 재동의를 진행합니다.")
-            token_path.unlink(missing_ok=True)
-            creds = None
+            raise RuntimeError(
+                "YouTube token scopes are insufficient for the shared uploader/metrics policy. "
+                "Run the approved OAuth reauthorization workflow; the existing token was preserved."
+            )
 
     if not creds or not creds.valid:
         if creds and creds.expired and creds.refresh_token:
@@ -168,17 +173,23 @@ def set_thumbnail(youtube, video_id: str, thumbnail_path: str):
 
 def main():
     parser = argparse.ArgumentParser(description="생성된 숏츠 영상을 YouTube Shorts로 업로드")
-    parser.add_argument("--folder", required=True, help="output/<보고서명> 폴더 경로 (manifest.json 포함)")
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--folder", help="output/<보고서명> 폴더 경로 (manifest.json 포함)")
+    source.add_argument("--manifest", help="업로드할 canonical manifest JSON 경로")
     parser.add_argument("--privacy", default=config.YOUTUBE_DEFAULT_PRIVACY, choices=["private", "unlisted", "public"])
     parser.add_argument("--force", action="store_true", help="이미 업로드된 기록이 있어도 다시 업로드")
     args = parser.parse_args()
 
-    report_folder = Path(args.folder)
-    manifest_path = report_folder / "manifest.json"
-    if not manifest_path.exists():
-        # export_shorts_seo_metadata()가 <video-stem>.json으로 저장하므로 폴더 내에서 탐색
-        candidates = list(report_folder.glob("*.json"))
-        manifest_path = candidates[0] if candidates else manifest_path
+    if args.manifest:
+        manifest_path = Path(args.manifest)
+        report_folder = manifest_path.parent
+    else:
+        report_folder = Path(args.folder)
+        manifest_path = report_folder / "manifest.json"
+        if not manifest_path.exists():
+            # export_shorts_seo_metadata()가 <video-stem>.json으로 저장하므로 폴더 내에서 탐색
+            candidates = list(report_folder.glob("*.json"))
+            manifest_path = candidates[0] if candidates else manifest_path
 
     if not manifest_path.exists():
         print(f"❌ manifest.json을 찾을 수 없습니다: {report_folder}")

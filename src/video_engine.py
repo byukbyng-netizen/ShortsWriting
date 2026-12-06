@@ -74,6 +74,7 @@ def render_shorts_video(report_data: dict, output_mp4_path: str):
     # 1. Remotion에 인풋으로 넘겨줄 input_bundle.json 구성
     input_bundle = {
         "header_title": report_data["header_title"],
+        "template": os.getenv("SHORTS_TEMPLATE", "report"),
         "scenes": []
     }
     
@@ -101,6 +102,9 @@ def render_shorts_video(report_data: dict, output_mp4_path: str):
         
         input_bundle["scenes"].append({
             "scene_id": scene["scene_id"],
+            "topic": scene.get("topic", ""),
+            "caption": scene.get("caption", scene.get("topic", "")),
+            "narration": scene.get("narration", ""),
             "image_file": resolved_img,
             "audio_file": resolved_audio,
             "complex_photo": resolved_complex,

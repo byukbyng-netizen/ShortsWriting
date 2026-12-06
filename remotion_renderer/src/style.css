@@ -193,3 +193,263 @@ body {
   font-weight: 800;
   margin-left: 8px;
 }
+
+/* Growth 템플릿: YouTube Shorts 피드에서 첫 2초 후킹과 중앙 대형 문구가 보이도록
+   기존 보고서형 1:3:1 레이아웃과 별도로 둔다. */
+.growth-scene-container {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  background: #020617;
+}
+
+.growth-background-wrapper {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.growth-bg-photo {
+  width: 1080px;
+  height: 1920px;
+  object-fit: cover;
+  filter: blur(18px) saturate(0.85);
+  transform: scale(1.08);
+}
+
+.growth-bg-overlay {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 50% 18%, rgba(250, 204, 21, 0.20), transparent 34%),
+    linear-gradient(180deg, rgba(2, 6, 23, 0.88) 0%, rgba(2, 6, 23, 0.80) 48%, rgba(2, 6, 23, 0.94) 100%);
+}
+
+.growth-kicker {
+  position: absolute;
+  top: 70px;
+  left: 70px;
+  z-index: 5;
+  padding: 18px 28px;
+  border: 2px solid rgba(250, 204, 21, 0.55);
+  border-radius: 999px;
+  color: #fde68a;
+  background: rgba(15, 23, 42, 0.72);
+  font-size: 34px;
+  font-weight: 900;
+  letter-spacing: -0.5px;
+}
+
+.growth-hook-stage,
+.growth-main-stage {
+  position: absolute;
+  top: 160px;
+  left: 54px;
+  width: 972px;
+  height: 1320px;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.growth-hook-stage {
+  gap: 54px;
+  text-align: center;
+}
+
+.growth-hook-label {
+  color: #94a3b8;
+  font-size: 58px;
+  font-weight: 900;
+}
+
+.growth-hook-title {
+  width: 940px;
+  color: #ffffff;
+  font-size: 108px;
+  font-weight: 900;
+  line-height: 1.12;
+  letter-spacing: -5px;
+  text-shadow: 0 12px 34px rgba(0, 0, 0, 0.65);
+  white-space: pre-wrap;
+}
+
+.growth-hook-badge {
+  padding: 28px 50px;
+  border-radius: 28px;
+  color: #020617;
+  background: #facc15;
+  font-size: 82px;
+  font-weight: 1000;
+  box-shadow: 0 20px 50px rgba(250, 204, 21, 0.35);
+}
+
+.growth-image-frame {
+  width: 930px;
+  height: 790px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 34px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 2px solid rgba(148, 163, 184, 0.28);
+  box-shadow: 0 25px 60px rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+}
+
+.growth-info-card {
+  width: 875px;
+  max-height: 735px;
+  object-fit: contain;
+  border-radius: 22px;
+}
+
+.growth-caption-card {
+  margin-top: 54px;
+  width: 930px;
+  padding: 42px 44px;
+  box-sizing: border-box;
+  border-radius: 34px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 3px solid rgba(250, 204, 21, 0.58);
+  text-align: center;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
+}
+
+.growth-caption-primary {
+  color: #facc15;
+  font-size: 78px;
+  font-weight: 1000;
+  line-height: 1.05;
+  letter-spacing: -3px;
+}
+
+.growth-caption-secondary {
+  margin-top: 18px;
+  color: #f8fafc;
+  font-size: 58px;
+  font-weight: 900;
+  line-height: 1.08;
+  letter-spacing: -2px;
+}
+
+.growth-subtitle-container {
+  position: absolute;
+  left: 70px;
+  right: 70px;
+  bottom: 92px;
+  z-index: 6;
+  min-height: 172px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.growth-subtitle-text {
+  display: inline-block;
+  padding: 24px 34px;
+  border-radius: 24px;
+  background: rgba(0, 0, 0, 0.76);
+  color: #ffffff;
+  font-size: 52px;
+  font-weight: 900;
+  line-height: 1.25;
+  letter-spacing: -1.2px;
+  white-space: pre-wrap;
+  text-shadow: 0 3px 10px rgba(0, 0, 0, 0.6);
+}
+
+.growth-cta-container {
+  position: absolute;
+  left: 70px;
+  right: 70px;
+  bottom: 34px;
+  z-index: 7;
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  color: #cbd5e1;
+  font-size: 34px;
+  font-weight: 900;
+}
+
+.growth-cta-url {
+  color: #facc15;
+}
+
+/* Regional Top5: 단일 거래 카드가 아닌 순위판 전용 composition. */
+.top5-canvas,
+.top5-scene {
+  background: #07111f;
+}
+
+.top5-scene {
+  position: relative;
+  width: 1080px;
+  height: 1920px;
+  overflow: hidden;
+  color: #f8fafc;
+}
+
+.top5-grid {
+  position: absolute;
+  inset: 0;
+  opacity: 0.3;
+  background-image: linear-gradient(rgba(56,189,248,.09) 1px, transparent 1px), linear-gradient(90deg, rgba(56,189,248,.09) 1px, transparent 1px);
+  background-size: 54px 54px;
+  mask-image: linear-gradient(to bottom, black, transparent 78%);
+}
+
+.top5-topbar { position:absolute; top:66px; left:64px; right:64px; display:flex; justify-content:space-between; font-size:30px; font-weight:900; letter-spacing:-1px; z-index:2; }
+.top5-series { color:#7dd3fc; padding:14px 22px; border:1px solid #38bdf8; border-radius:999px; background:#082f49; }
+.top5-week { color:#94a3b8; padding-top:15px; }
+.top5-heading { position:absolute; top:180px; left:64px; right:64px; z-index:2; }
+.top5-region { color:#7dd3fc; font-size:42px; font-weight:900; margin-bottom:16px; }
+.top5-title { font-size:76px; line-height:1.1; font-weight:900; letter-spacing:-4px; }
+.top5-title strong { color:#facc15; }
+.top5-period { color:#94a3b8; font-size:30px; margin-top:25px; font-weight:700; }
+.top5-stage { position:absolute; top:460px; left:64px; right:64px; bottom:290px; z-index:2; display:flex; align-items:center; justify-content:center; }
+.top5-intro, .top5-one, .top5-outro { width:100%; text-align:center; }
+.top5-intro-label, .top5-one-label { color:#7dd3fc; font-size:42px; font-weight:900; }
+.top5-intro-number { color:#facc15; font-size:230px; font-weight:1000; line-height:.95; margin:36px 0 20px; }
+.top5-intro-name { font-size:72px; font-weight:900; letter-spacing:-4px; line-height:1.14; }
+.top5-intro-value { color:#facc15; font-size:84px; font-weight:1000; margin-top:34px; }
+.top5-intro-note { color:#94a3b8; font-size:32px; font-weight:700; margin-top:70px; }
+.top5-pair { width:100%; display:flex; flex-direction:column; gap:36px; }
+.top5-rank-card { min-height:250px; padding:34px 36px; display:flex; align-items:center; gap:30px; border:2px solid #1e3a5f; border-radius:32px; background:linear-gradient(135deg, #0f2138, #091523); box-sizing:border-box; box-shadow:0 20px 40px rgba(0,0,0,.25); }
+.top5-rank-featured { min-height:460px; border:4px solid #facc15; background:linear-gradient(145deg, #1f2937, #0b1b2e); margin-top:30px; }
+.top5-rank-number { min-width:110px; color:#7dd3fc; font-size:104px; font-weight:1000; line-height:1; text-align:center; }
+.top5-rank-featured .top5-rank-number { color:#facc15; font-size:190px; }
+.top5-rank-content { flex:1; min-width:0; }
+.top5-complex-name { font-size:47px; line-height:1.2; font-weight:900; letter-spacing:-2px; word-break:keep-all; }
+.top5-rank-featured .top5-complex-name { font-size:67px; }
+.top5-primary-value { margin-top:17px; color:#facc15; font-size:58px; font-weight:1000; letter-spacing:-2px; }
+.top5-rank-featured .top5-primary-value { font-size:86px; }
+.top5-detail { margin-top:16px; color:#cbd5e1; font-size:28px; font-weight:700; }
+.top5-board { width:100%; display:flex; flex-direction:column; gap:16px; }
+.top5-board-row { min-height:105px; display:grid; grid-template-columns:90px 1fr auto; align-items:center; gap:20px; padding:0 30px; border-radius:20px; background:#10233b; border:1px solid #1e3a5f; font-size:31px; }
+.top5-board-row span { color:#7dd3fc; font-size:45px; font-weight:1000; text-align:center; }
+.top5-board-row b { font-weight:900; letter-spacing:-1.5px; }
+.top5-board-row strong { color:#facc15; font-size:34px; }
+.top5-board-first { border:3px solid #facc15; background:#233044; }
+.top5-outro { font-size:60px; font-weight:900; line-height:1.25; }
+.top5-outro strong { display:block; color:#facc15; font-size:86px; margin-top:20px; }
+.top5-outro-small { color:#94a3b8; font-size:34px; margin-top:60px; }
+.top5-subtitle { position:absolute; left:64px; right:64px; bottom:120px; min-height:120px; display:flex; align-items:center; justify-content:center; text-align:center; z-index:3; }
+.top5-subtitle span { padding:20px 28px; border-radius:20px; background:rgba(0,0,0,.82); color:white; font-size:41px; font-weight:900; line-height:1.3; }
+.top5-cta { position:absolute; bottom:45px; left:64px; right:64px; text-align:center; color:#cbd5e1; font-size:28px; font-weight:800; z-index:3; }
+.top5-cta b { color:#7dd3fc; }
+.top5-satellite-scene { position:absolute; inset:0; overflow:hidden; background:#020617; z-index:1; }
+.top5-satellite-bg { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.top5-satellite-overlay { position:absolute; inset:0; background:linear-gradient(180deg, rgba(2,6,23,.72) 0%, rgba(2,6,23,.18) 32%, rgba(2,6,23,.55) 62%, rgba(2,6,23,.94) 100%); }
+.top5-satellite-topbar { position:absolute; top:66px; left:64px; right:64px; display:flex; justify-content:space-between; font-size:30px; font-weight:900; letter-spacing:-1px; z-index:2; }
+.top5-satellite-topbar .top5-week { color:#e2e8f0; }
+.top5-satellite-card { position:absolute; left:64px; right:64px; bottom:300px; padding:44px 48px; border:2px solid rgba(250,204,21,.7); border-radius:36px; background:rgba(8,15,30,.86); box-shadow:0 24px 60px rgba(0,0,0,.5); z-index:2; }
+.top5-satellite-rank { color:#facc15; font-size:150px; font-weight:1000; line-height:1; }
+.top5-satellite-rank small { font-size:56px; margin-left:8px; color:#7dd3fc; }
+.top5-satellite-name { margin-top:18px; font-size:68px; font-weight:900; letter-spacing:-3px; line-height:1.15; word-break:keep-all; }
+.top5-satellite-value { margin-top:20px; color:#facc15; font-size:84px; font-weight:1000; letter-spacing:-3px; }
+.top5-satellite-detail { margin-top:18px; color:#cbd5e1; font-size:34px; font-weight:700; }

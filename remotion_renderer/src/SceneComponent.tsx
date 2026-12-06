@@ -5,12 +5,16 @@ import { SceneData } from "./ShortsVideo";
 interface SceneComponentProps {
   scene: SceneData;
   header_title: string;
+  template?: "report" | "growth";
+  isLastScene?: boolean;
   durationInFrames: number;
 }
 
 export const SceneComponent: React.FC<SceneComponentProps> = ({ 
   scene, 
   header_title, 
+  template = "report",
+  isLastScene = false,
   durationInFrames 
 }) => {
   const frame = useCurrentFrame();
@@ -37,6 +41,64 @@ export const SceneComponent: React.FC<SceneComponentProps> = ({
   const activeSubtitle = scene.subtitle_chunks.find(
     (chunk) => currentTime >= chunk.start && currentTime <= chunk.end
   )?.text || "";
+
+  const isGrowth = template === "growth";
+  const isHookScene = isGrowth && scene.scene_id === 1;
+  const showGrowthCta = isGrowth && isLastScene && frame > durationInFrames * 0.55;
+  const caption = scene.caption || scene.topic || activeSubtitle;
+  const captionParts = caption.split(/\s*[·/→]\s*/).filter(Boolean).slice(0, 3);
+
+  if (isGrowth) {
+    return (
+      <div className="scene-container growth-scene-container">
+        <div className="growth-background-wrapper">
+          <Img src={staticFile(scene.complex_photo)} className="growth-bg-photo" alt="Background" />
+          <div className="growth-bg-overlay" />
+        </div>
+
+        <div className="growth-kicker">ROH 실거래 체크</div>
+
+        <div className={isHookScene ? "growth-hook-stage" : "growth-main-stage"}>
+          {isHookScene ? (
+            <>
+              <div className="growth-hook-label">가격보다 먼저 볼 것</div>
+              <div className="growth-hook-title">{caption}</div>
+              <div className="growth-hook-badge">거래유형</div>
+            </>
+          ) : (
+            <>
+              <div className="growth-image-frame">
+                <Img
+                  src={staticFile(scene.image_file)}
+                  className="growth-info-card"
+                  style={{ transform: `scale(${scale}) rotate(${angle}deg)` }}
+                  alt="Scene Infographic"
+                />
+              </div>
+              <div className="growth-caption-card">
+                {captionParts.map((part, idx) => (
+                  <div key={`${scene.scene_id}-${idx}`} className={idx === 0 ? "growth-caption-primary" : "growth-caption-secondary"}>
+                    {part}
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+
+        <div className="growth-subtitle-container">
+          {activeSubtitle && <span className="growth-subtitle-text">{activeSubtitle}</span>}
+        </div>
+
+        {showGrowthCta && (
+          <div className="growth-cta-container">
+            <span>상세 차트는</span>
+            <span className="growth-cta-url">roh-web.com</span>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="scene-container">

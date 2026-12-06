@@ -235,3 +235,20 @@ output/
 
 # macOS
 .DS_Store
+
+# YouTube OAuth token backups and filename variants
+token*.json
+token.json.*
+
+# Env file variants (.env already listed above)
+.env.*
+
+# Deleted-job archives (contain render output/media)
+archive/
+
+# Local backup copies
+*.bak
+*.bak-*
+
+# Video files
+*.mp4

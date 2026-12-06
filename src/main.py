@@ -49,7 +49,7 @@ def main():
                 else:
                     area_pyeong = f"{int(round((exclusive_area * 1.35) / 3.3))}평형"
             price_krw = trade.get("price_krw", 1030000000)
-            trade_price = f"{price_krw / 100000000:.1f}억"
+            trade_price = data_parser.format_price_krw_as_eok(price_krw)
         except Exception:
             pass
 
@@ -75,7 +75,10 @@ def main():
     # Step 1: 대본 및 시나리오 씬 생성 (shorts.md 최우선, 없으면 로컬 규칙 기반 Fallback)
     print("\n[Step 1] 리포트(shorts.md 우선, 없으면 final.md/meta.json/images) 분석 및 시나리오 생성...")
     raw_scenario = data_parser.build_shorts_scenario(report_folder)
-    scenario_data = data_parser.validate_and_clean_scenario(raw_scenario)
+    is_rankwriting = (report_folder / "parsed.json").is_file()
+    scenario_data = data_parser.validate_and_clean_scenario(
+        raw_scenario, preserve_numeric_strings=is_rankwriting
+    )
     
     # Step 2: 나레이션 오디오 파일 생성 (Voicebox 우선, 실패 시 edge-tts 폴백)
     print("\n[Step 2] Voicebox(폴백: edge-tts) 기반 한국어 나레이션 음성 파일 생성...")
