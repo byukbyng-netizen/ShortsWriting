@@ -3,6 +3,7 @@ import json
 import subprocess
 from pathlib import Path
 from src import config
+from src.opening_hook import coerce_opening_hook
 
 import shutil
 
@@ -47,9 +48,11 @@ def normalize_color_metadata(mp4_path: str):
     tmp.replace(src)
     print("🎨 색상 메타데이터 BT.709 정규화 완료 (재인코딩 없음)")
 
-def render_shorts_video(report_data: dict, output_mp4_path: str):
+def render_shorts_video(report_data: dict, output_mp4_path: str, opening_hook: dict | None = None):
     """
     기존 MoviePy 대신 Remotion CLI를 실행하여 React 기반 고성능 렌더링을 구동합니다.
+
+    opening_hook이 있으면 input_bundle에만 싣는다. 씬 길이는 바꾸지 않는다.
     """
     remotion_project_dir = Path(config.SHORTS_BASE_DIR) / "remotion_renderer"
     public_dir = remotion_project_dir / "public"
@@ -110,7 +113,12 @@ def render_shorts_video(report_data: dict, output_mp4_path: str):
             "complex_photo": resolved_complex,
             "subtitle_chunks": scene["subtitle_chunks"]
         })
-        
+
+    # 형식이 잘못된 훅은 번들에 넣지 않는다. 키가 없으면 Remotion은 오늘과 같은 화면을 그린다.
+    normalized_hook = coerce_opening_hook(opening_hook)
+    if normalized_hook:
+        input_bundle["opening_hook"] = normalized_hook
+
     temp_json_path = Path(config.SHORTS_BASE_DIR) / "assets" / "temp" / "input_bundle.json"
     temp_json_path.parent.mkdir(parents=True, exist_ok=True)
     
